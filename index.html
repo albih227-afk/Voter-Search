@@ -382,7 +382,7 @@ let armed=false;
 $('clr').onclick=()=>{
   armed=!armed;$('clr').textContent=armed?'নিশ্চিত হলে আবার চাপুন':'সব লিস্ট মুছুন';
   if(armed)return;
-  data=[];files={};docs={};errs=[];cache.clear();try{db.transaction('files','readwrite').objectStore('files').clear()}catch(e){}
+  data=[];files={};docs={};errs=[];cache.clear();wordCache.clear();try{db.transaction('files','readwrite').objectStore('files').clear()}catch(e){}
   put('recs',[],'d');levels();status();$('out').replaceChildren();$('count').textContent='';$('more').hidden=true;
 };
 
@@ -496,15 +496,31 @@ function score(v,x){
   const list=keys(v||''),words=x.split(/\s+/).map(norm).filter(Boolean);
   return words.length&&words.every(w=>has(list,w)>=0)?1:-1;
 }
-// মোঃ, মোছাঃ ইত্যাদি থাকা বা না থাকায় সমস্যা নেই
-const titles=new Set('মো মোঃ মোছা মোছাঃ মোসা মোসাঃ মোসাম্মৎ মোহাম্মদ মুহাম্মদ'.split(' ').map(norm));
-// নামের সব শব্দ মিলতে হবে। ০ = মেলেনি, ২ = পুরো নাম একসাথে, ১ = শব্দগুলো আলাদা জায়গায়
+// পদবি: শুধু এগুলো মিললে কাউকে দেখানো হয় না
+const titles=new Set('মো মোঃ মোছা মোছাঃ মোসা মোসাঃ মোসাম্মৎ মোহাম্মদ মুহাম্মদ মিয়া মিঞা ইসলাম আক্তার আখতার বেগম খাতুন'.split(' ').map(norm));
+const split=v=>String(v).split(/[\s.।,:()\-]+/).map(norm).filter(Boolean);
+const wordCache=new Map();
+const words=v=>{let c=wordCache.get(v);if(!c)wordCache.set(v,c=[String(v),fix(v),String(v).replace(pre,'$2$1')].map(split));return c};
+// ভাঙা চিহ্ন (*) কেবল যুক্তাক্ষরের জায়গা নিতে পারে, পুরো শব্দ শেষ পর্যন্ত মিলতে হবে
+function same(t,w){
+  if(t===w)return true;
+  if(!t.includes('*'))return false;
+  const go=(i,j,real)=>{
+    if(i===t.length)return j===w.length&&real>1;
+    if(t[i]!=='*')return t[i]===w[j]&&go(i+1,j+1,real+1);
+    for(let n=2;n<=5&&j+n<=w.length;n++)if(w.slice(j,j+n).includes('্')&&go(i+1,j+n,real))return true;
+    return false;
+  };
+  return go(0,0,0);
+}
+// পুরো শব্দ মিলতে হবে; PDF-এ শব্দ ভেঙে গেলে পাশের টুকরো জোড়া লাগিয়ে দেখা হয়
+const hasWord=(v,w)=>words(v||'').some(a=>a.some((_,i)=>[1,2,3].some(n=>i+n<=a.length&&same(a.slice(i,i+n).join(''),w))));
+const mainWords=x=>split(x).filter(w=>!titles.has(w));
+// ০ = মেলেনি, ২ = পদবিসহ সব শব্দ মিলেছে, ১ = আসল নাম মিলেছে
 function match(v,x){
-  const list=keys(v||''),all=x.split(/[\s.।,]+/).map(norm).filter(Boolean);
-  if(!all.length)return 0;
-  if(has(list,all.join(''))>=0)return 2;
-  const main=all.filter(w=>!titles.has(w)),need=main.length?main:all;
-  return need.every(w=>has(list,w)>=0)?1:0;
+  const main=mainWords(x);
+  if(!main.length||!main.every(w=>hasWord(v,w)))return 0;
+  return split(x).every(w=>hasWord(v,w))?2:1;
 }
 // নামের ঘর পড়া না গেলে, পিতার আগের অংশ থেকে খোঁজা হয় (ওই অংশ আলাদা করা গেলে)
 const nameText=d=>{const p=(d.t||'').split(/[^\n]*(?:ভাটার|ভোটার|পিতা|িপতা)/);return p.length<2?'':p[0].replace(/^\s*[০-৯\d]+\s*[.।]?/,'').replace(/ন\u09be?ম\s*[:ঃ]/,'').replace(/\n/g,' ')};
@@ -515,6 +531,7 @@ function search(){
   shown=0;hits=[];seen.disconnect();$('out').replaceChildren();$('more').hidden=true;
   if(!data.length){$('count').textContent='আগে ভোটার লিস্ট যোগ করুন।';return}
   if(!any){$('count').textContent='';return}
+  if(['q','p','ma'].some(i=>val(i)&&!/^\d+$/.test(en(val(i)))&&!mainWords(val(i)).length)){$('count').textContent='শুধু পদবি দিয়ে খোঁজা যায় না, আসল নামটিও লিখুন।';return}
   const found=[];
   for(const d of data){
     if(!sel.every((v,i)=>!v||d.path[i]===v))continue;
