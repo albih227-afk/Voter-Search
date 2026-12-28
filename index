@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ভোটার তথ্য সার্চ</title>
+<meta name="claude:search" content="A Bengali voter list search tool. Upload a ZIP of folders with PDFs, or PDF, Excel or CSV files, then search by name, serial, or parent name and filter by folder level. Each match shows as a picture cut from the original PDF. Green layout.">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fafaf8;--card:#fff;--ink:#17201b;--mute:#66706a;--line:#e3e5e1;--g:#14573a;--on:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111412;--card:#181c19;--ink:#e8ebe7;--mute:#98a29b;--line:#2b312d;--g:#7cc4a0;--on:#0d1a13}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 'Tiro Bangla','Noto Serif Bengali',serif;font-synthesis:none;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+header,main{max-width:1120px;margin:0 auto;padding:0 20px}
+header{padding-top:28px;padding-bottom:16px;border-bottom:1px solid var(--line);color:var(--mute);font-size:.95rem}
+h1{font-weight:400;font-size:1.9rem;line-height:1.35;margin:0;color:var(--ink)}
+h2{font-weight:400;font-size:1.2rem;margin:0}
+main{padding-top:24px;padding-bottom:40px}
+label{display:block;font-size:.9rem;color:var(--mute);margin-top:14px}
+input,select,button{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:46px;margin-top:4px}
+button{cursor:pointer;background:var(--g);border-color:var(--g);color:var(--on)}
+.ghost{background:transparent;border-color:var(--line);color:var(--ink)}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+summary{cursor:pointer;color:var(--g);margin-top:14px;font-size:.95rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.act{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:16px}
+.act .ghost{width:auto;padding:0 20px}
+.box{margin-bottom:32px}
+#add{border-top:1px solid var(--line);padding-top:24px}
+.m{color:var(--mute);font-size:.88rem;overflow-wrap:anywhere;margin:6px 0}
+.up{border:1px dashed var(--mute);border-radius:8px;padding:14px;text-align:center;color:var(--ink)}
+.up input{border:0;padding:4px 0;min-height:0;background:transparent;font-size:.85rem}
+.up input::file-selector-button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 12px;margin-right:10px;cursor:pointer}
+#clr{margin-top:8px;font-size:.9rem}
+#count{margin:0 0 12px;color:var(--mute)}
+.v{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px;cursor:pointer;min-width:0}
+.v:hover{border-color:var(--g)}
+.v strong{display:block;font-weight:400;color:var(--g)}
+canvas{display:block;width:100%;height:auto;background:#fff;border-radius:4px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+#tree .row{display:flex;gap:8px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#tree .dir{flex:1;text-align:left;background:var(--card);color:var(--ink);border-color:var(--line);touch-action:pan-y}
+#tree .on{border-color:var(--g)}
+#tree .tick{width:48px}
+dialog{width:min(560px,calc(100% - 24px));max-height:90vh;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:18px}
+dialog::backdrop{background:#0008}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.two [aria-pressed=false]{background:transparent;color:var(--ink);border-color:var(--line)}
+#dtext{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;resize:vertical}
+#dmsg{min-height:1.7em}
+@media(max-width:360px){.grid{grid-template-columns:1fr}}
+@media(min-width:900px){
+main{display:grid;grid-template-columns:360px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:40px;align-items:start}
+#f{grid-area:1/1}#add{grid-area:2/1}#res{grid-area:1/2/span 2}
+#count:empty::before{content:"ফলাফল এখানে দেখা যাবে"}
+#out{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 12px;align-items:start}}
+header{max-width:none;border:0;background:#0e3b29;color:#c4d8cc;padding:calc(34px) max(20px,calc((100% - 1080px)/2)) 76px;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;width:190px;height:190px;border-radius:50%;background:#c8373f;right:-48px;top:-64px}
+h1{color:#fff;font-size:clamp(1.9rem,6vw,2.8rem)}
+h1,header p{position:relative;z-index:1;margin:0}
+main{margin-top:-48px;position:relative;z-index:2}
+#f,#add,#res{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:0 0 16px;box-shadow:0 10px 30px -22px #0e3b29}
+input,select{background:var(--bg)}
+input:focus,select:focus{background:var(--card);border-color:var(--g)}
+button{border-radius:10px}
+#openup{min-height:56px;font-size:1.1rem;margin:0}
+.up{position:relative;border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:left;margin:10px 0;cursor:pointer;font-size:1.05rem}
+.up:hover,.up:focus-within{border-color:var(--g);background:var(--bg)}
+.up span{display:block;color:var(--mute);font-size:.85rem}
+.up input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;pointer-events:none}
+#st{margin:12px 0;font-size:.95rem}
+footer{text-align:center;color:var(--mute);font-size:.9rem;padding:4px 20px 28px}
+@media(min-width:900px){#res{min-height:420px}}
+@media(max-width:899px){#res:has(#count:empty){display:none}}
+.grid label:nth-child(-n+2){margin-top:0}
+</style>
+</head>
+<body>
+<header><h1>ভোটার তথ্য সার্চ</h1><p>নাম দিয়ে ভোটার ও ভোটার এলাকা খুঁজুন</p></header>
+<main>
+<form class="box" id="f" autocomplete="off">
+<div class="grid">
+<label>নাম / সিরিয়াল<input id="q"></label>
+<label>পিতার নাম<input id="p"></label>
+<label>মাতার নাম<input id="ma"></label>
+<label>জন্ম তারিখ / সাল<input id="dob" placeholder="১৯৬০"></label>
+<label>লিঙ্গ<select id="g"><option value="">সব</option><option value="m">পুরুষ</option><option value="f">মহিলা</option><option value="h">হিজড়া</option></select></label>
+</div>
+<details><summary>আরও (ভোটার নম্বর, ঠিকানা, এলাকা)</summary>
+<label>ভোটার নম্বর<input id="vn" inputmode="numeric"></label>
+<label>ঠিকানা / পেশা<input id="ad"></label>
+<div id="levels"></div>
+</details>
+<div class="act"><button>খুঁজুন</button><button type="reset" class="ghost">মুছুন</button></div>
+</form>
+<section id="res">
+<p id="count" role="status"></p>
+<div id="out"></div>
+<button id="more" hidden>আরও দেখুন</button>
+</section>
+<div class="box" id="add">
+<button type="button" id="openup">ভোটার লিস্ট আপলোড</button>
+<dialog id="updlg" aria-labelledby="uph">
+<h2 id="uph">কোনটা আপলোড করবেন?</h2>
+<label class="up">ZIP ফাইল<span>ফোল্ডারসহ সব লিস্ট একবারে। ফোনের জন্য সবচেয়ে সহজ।</span><input type="file" id="zip" accept=".zip" multiple></label>
+<label class="up" id="dl">ফোল্ডার<span>কিশোরগঞ্জ / করিমগঞ্জ / ইউনিয়ন / ওয়ার্ড / PDF এভাবে সাজানো</span><input type="file" id="dir" webkitdirectory multiple></label>
+<label class="up">PDF, Excel বা CSV<span>এক বা একাধিক আলাদা ফাইল</span><input type="file" id="file" accept=".pdf,.xlsx,.xls,.csv" multiple></label>
+<label for="cols">PDF-এর প্রতি পাতায় কলাম</label>
+<select id="cols"><option value="3" selected>৩ কলাম</option><option value="2">২ কলাম</option><option value="1">১ কলাম</option></select>
+<p class="m">ফাইল আপনার ডিভাইসেই থাকে। ফোল্ডার নিতে না পারলে সেটি ZIP করে দিন।</p>
+<button type="button" class="ghost" id="upclose">বন্ধ করুন</button>
+</dialog>
+<div id="tree" hidden></div>
+<progress id="bar" hidden style="width:100%;accent-color:var(--g);margin-top:12px"></progress>
+<p id="st" role="status"></p>
+<button class="ghost" id="clr">সব লিস্ট মুছুন</button>
+</div>
+</main>
+<footer>ডিজাইনার: সাজেদুল শান্ত</footer>
+<dialog id="dlg" aria-label="ভোটারের তথ্য">
+<div class="two"><button type="button" id="tabi">ছবি</button><button type="button" id="tabt">টেক্সট</button></div>
+<div id="pimg"><div id="dimg"></div><button type="button" id="save">ছবি ডাউনলোড করুন</button></div>
+<div id="ptxt" hidden><textarea id="dtext" rows="9" readonly aria-label="ভোটারের তথ্য"></textarea><button type="button" id="copy">টেক্সট কপি করুন</button></div>
+<p class="m" id="dmsg" role="status"></p>
+<button type="button" class="ghost" id="close">বন্ধ করুন</button>
+</dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),bn=n=>n.toLocaleString('bn-BD');
+let data=[],hits=[],shown=0,db,files={},docs={},errs=[];
+const en=s=>String(s).replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));
+const exact=s=>en(s||'').normalize('NFC').toLowerCase().replace(/[\u200c\u200d\s.]/g,'');
+const key=s=>en(s||'').normalize('NFD').toLowerCase().replace(/[\u0981-\u0983\u09bc\u09be-\u09cd\u09d7\u200c\u200d\s.:,।-]/g,'');
+const field=(t,l)=>{const m=t.match(new RegExp('(?:'+l+')\\s*[:ঃ]\\s*([^\\n,]*)'));return m?m[1].trim():''};
+const isName=s=>/(^|[.।]|^[০-৯\d\s]+)\s*ন\u09be?\s*ম\s*[:ঃ]/.test(s);
+
+// তালিকার শিরোনাম বা ফাইলের নাম থেকে লিঙ্গ
+function gender(t){
+  t=String(t||'').normalize('NFC').toLowerCase();
+  const found=[['f',/মহিলা|মিহলা|মহিল|female|mohila/],['m',/পুরু?ষ|(^|[^e])male|purush/],['h',/হিজড়া|িহজড়া|hijra/]].filter(x=>x[1].test(t));
+  return found.length===1?found[0][0]:'';
+}
+// পাতার কলাম কোথায় শুরু: "৩৯০. নাম:" লেখাগুলোর অবস্থান থেকে বের করা
+function columns(items){
+  const rows=[];
+  for(const x of items.slice().sort((a,b)=>b.transform[5]-a.transform[5])){
+    const r=rows[rows.length-1];
+    if(r&&Math.abs(r.y-x.transform[5])<4)r.a.push(x);else rows.push({y:x.transform[5],a:[x]});
+  }
+  const xs=[];
+  for(const r of rows){
+    let seg=null;const segs=[];
+    for(const x of r.a.sort((a,b)=>a.transform[4]-b.transform[4])){
+      if(!seg||x.transform[4]-seg.end>8)segs.push(seg={x:x.transform[4],s:'',end:0});
+      seg.s+=x.str;seg.end=x.transform[4]+x.width;
+    }
+    for(const g of segs)if(/^\s*[০-৯\d]{1,5}\s*[.।]\s*ন\u09be?\s*ম/.test(g.s))xs.push(g.x);
+  }
+  const out=[];
+  for(const v of xs.sort((a,b)=>a-b))if(!out.length||v-out[out.length-1]>40)out.push(v);
+  return out;
+}
+async function readPdf(name,buf,path,worker){
+  const id=Date.now()+'-'+Math.random();
+  const blob=new Blob([buf]);
+  const pdf=await pdfjsLib.getDocument(worker?{data:buf,worker}:{data:buf}).promise;
+  const n=+$('cols').value,out=[],ahead={};
+  let lefts=[],area=null,sex=gender(name)||gender(path.join(' '));
+  for(let i=1;i<=pdf.numPages;i++){
+    if(!ahead[i])for(let k=i;k<i+4&&k<=pdf.numPages;k++)ahead[k]=pdf.getPage(k).then(async pg=>[pg,(await pg.getTextContent()).items]);
+    const [page,all]=await ahead[i],[x0,y0,x1]=page.view,w=(x1-x0)/n;delete ahead[i];
+    const items=all.filter(x=>x.str.trim()&&Math.abs(x.transform[1])<0.1);
+    const top=items.slice().sort((a,b)=>Math.abs(a.transform[5]-b.transform[5])<4?a.transform[4]-b.transform[4]:b.transform[5]-a.transform[5]).slice(0,30).map(x=>x.str).join(' ').replace(/\s+/g,' ');
+    const grab=re=>((top.match(re)||[])[1]||'').trim();
+    const h=[grab(/^.*?ে?জে?লা\s*[:ঃ]\s*(\S+)/),grab(/উপে?জে?লা\s*[:ঃ]\s*(\S+)/),grab(/ি?ইউি?নয়ন\s*[:ঃ]\s*(\S+)/),grab(/এলাকার\s*নাম\s*[:ঃ]\s*(\S+)/)];
+    if(h[1]&&h[3])area=h;
+    const firstY=Math.max(y0,...items.filter(x=>/^\s*[০-৯\d]{1,5}\s*[.।]/.test(x.str)).map(x=>x.transform[5]));
+    const head=items.filter(x=>x.transform[5]>firstY+4).map(x=>x.str).join(' ');
+    sex=gender(head)||gender(fix(head))||sex;
+    const found=columns(items);
+    // শেষ পাতায় সব কলাম ভরা না থাকলে আগের পাতার মাপ রাখা হয়
+    if(found.length>=Math.max(2,lefts.length))lefts=found;
+    const cuts=lefts.length>1?lefts.map(v=>v-4):Array.from({length:n},(_,i)=>x0+i*w-(i?6:0));
+    const col=x=>{let c=0;while(c+1<cuts.length&&x>=cuts[c+1])c++;return c};
+    for(let c=0;c<cuts.length;c++){
+      const left=Math.max(x0,cuts[c]),right=c+1<cuts.length?cuts[c+1]:Math.min(x1,cuts.length>1?left+cuts[c]-cuts[c-1]:x1);
+      const rows=[];
+      items.filter(x=>col(x.transform[4])===c)
+        .sort((a,b)=>b.transform[5]-a.transform[5]).forEach(x=>{
+          const r=rows[rows.length-1];
+          if(r&&Math.abs(r.y-x.transform[5])<4)r.a.push(x);else rows.push({y:x.transform[5],a:[x]});
+        });
+      let cur=null;const blocks=[];
+      for(const r of rows){
+        let s='',end=null;
+        for(const x of r.a.sort((a,b)=>a.transform[4]-b.transform[4])){
+          if(end!==null&&x.transform[4]-end>1.5)s+=' ';
+          s+=x.str;end=x.transform[4]+x.width;
+        }
+        if(isName(s.trim())){cur={top:r.y+10,a:[]};blocks.push(cur)}
+        if(cur&&cur.a.length<8){cur.a.push(s.trim());cur.low=r.y}
+      }
+      blocks.forEach((b,j)=>{
+        const t=b.a.join('\n'),next=blocks[j+1];
+        const bottom=Math.max(y0,b.low-6);
+        out.push({s:en((t.match(/^\s*([০-৯\d]+)/)||[])[1]||''),n:field(t,'ন\u09be?ম'),f:field(t,'ি?পি?তা'),m:field(t,'মাতা'),v:(en(field(t,'নং')).match(/\d+/)||[''])[0],b:en((t.match(/[০-৯\d]{1,2}\/[০-৯\d]{1,2}\/[০-৯\d]{4}/)||[''])[0]),t,path:area||path,src:path.join('/'),file:name,
+          g:sex,id,page:i,box:[left,bottom,right,b.top]});
+      });
+    }
+  }
+  pdf.destroy();
+  if(!out.length)throw new Error('লেখা পড়া যায়নি (স্ক্যান করা ছবি বা অসমর্থিত ফন্ট)');
+  files[id]=blob;put('files',blob,id);
+  return out;
+}
+
+async function readSheet(name,buf,path){
+  const wb=/csv$/i.test(name)?XLSX.read(new TextDecoder().decode(buf),{type:'string',raw:true}):XLSX.read(buf);
+  return wb.SheetNames.flatMap(s=>XLSX.utils.sheet_to_json(wb.Sheets[s],{defval:'',raw:false})).map(r=>{
+    const get=re=>{const k=Object.keys(r).find(k=>re.test(k.trim().normalize('NFC')));return k?String(r[k]).trim():''};
+    return{g:gender(get(/লিঙ্গ|gender|sex/i))||gender(name),s:en(get(/সিরিয়াল|ক্রমিক|serial|^sl/i)),n:get(/^(ভোটারের )?নাম$|^name$/i),f:get(/পিতা|father/i),m:get(/মাতা|mother/i),v:en(get(/ভোটার ?(নং|নম্বর)|voter/i)),b:en(get(/জন্ম|birth|dob/i)),path,src:path.join('/'),file:name,
+      t:Object.entries(r).filter(e=>e[1]!=='').map(e=>e.join(': ')).join('\n')};
+  });
+}
+
+// ফাইলের তালিকা আগে বানানো হয়, তারপর কয়েকটি একসাথে পড়া হয়
+async function collect(name,read,path,jobs){
+  try{
+    if(!/\.zip$/i.test(name)){jobs.push({name,read,path});return}
+    const zip=await JSZip.loadAsync(await read());
+    for(const z of Object.values(zip.files)){
+      if(z.dir||z.name.startsWith('__MACOSX')||!/\.(pdf|zip|xlsx?|csv)$/i.test(z.name))continue;
+      const parts=z.name.split('/'),base=parts.pop();
+      await collect(base,()=>z.async('arraybuffer'),path.concat(parts),jobs);
+    }
+  }catch(e){errs.push(name+': '+e.message)}
+}
+async function makeWorker(){
+  try{
+    const url='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const w=new Worker(URL.createObjectURL(new Blob([`importScripts('${url}');postMessage('ok')`])));
+    await new Promise((ok,no)=>{w.onmessage=e=>e.data==='ok'&&ok();w.onerror=no;setTimeout(no,8000)});
+    w.onmessage=w.onerror=null;
+    return new pdfjsLib.PDFWorker({port:w});
+  }catch(e){return null}
+}
+let pool;
+// এক ট্যাপে ভেতরে ঢোকা, চেপে ধরলে ভেতরের সবসহ ফোল্ডার সিলেক্ট
+function choose(jobs){
+  return new Promise(done=>{
+    const tree=$('tree'),sel=new Set();let at=[];
+    const under=path=>jobs.filter(j=>path.every((v,i)=>j.path[i]===v));
+    const state=list=>{const c=list.filter(j=>sel.has(j)).length;return !c?0:c===list.length?2:1};
+    const btn=(text,cls,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.className=cls;b.onclick=fn;return b};
+    const para=text=>{const p=document.createElement('p');p.textContent=text;return p};
+    const close=list=>{tree.hidden=true;tree.replaceChildren();done(list)};
+    // পুরো সিলেক্ট হওয়া সবচেয়ে উপরের ফোল্ডারগুলোর নাম
+    const names=path=>{
+      if(path.length&&state(under(path))===2)return[path.join(' › ')];
+      return[...new Set(under(path).map(j=>j.path[path.length]).filter(Boolean))].sort().flatMap(n=>state(under(path.concat(n)))?names(path.concat(n)):[]);
+    };
+    function show(){
+      tree.replaceChildren();
+      const top=document.createElement('div'),rows=[];
+      const paint=()=>{
+        for(const r of rows){const s=state(r.list);r.d.classList.toggle('on',s>0);r.t.textContent=['','–','✓'][s]}
+        all.textContent=state(under(at))===2?'সিলেক্ট বাদ দিন':at.length?`পুরো "${at[at.length-1]}" সিলেক্ট করুন`:'সব সিলেক্ট করুন';
+        top.replaceChildren();
+        if(sel.size)top.append(para('ফোল্ডার সিলেক্ট হয়েছে: '+names([]).join(', ')),btn(`${bn(sel.size)}টি ফাইল আপলোড করুন`,'',()=>close(jobs.filter(j=>sel.has(j)))));
+      };
+      const toggle=list=>{
+        const off=state(list)===2;
+        for(const j of list)off?sel.delete(j):sel.add(j);
+        navigator.vibrate&&navigator.vibrate(30);paint();
+      };
+      tree.append(para(''+(at.join(' › ')||'সব ফোল্ডার')),para('এক ট্যাপ: ভেতরে যান। চেপে ধরুন: সিলেক্ট।'),top);
+      if(at.length)tree.append(btn('পেছনে','ghost',()=>{at.pop();show()}));
+      const all=btn('','ghost',()=>toggle(under(at)));tree.append(all);
+      for(const name of [...new Set(under(at).map(j=>j.path[at.length]).filter(Boolean))].sort()){
+        const path=at.concat(name),list=under(path);
+        const row=document.createElement('div');row.className='row';
+        let timer,held=false,x=0,y=0;
+        const stop=()=>clearTimeout(timer);
+        const hold=()=>{stop();if(!held){held=true;toggle(list)}};
+        const d=btn(`${name} (${bn(list.length)}টি ফাইল)`,'dir',()=>{if(!held){at=path;show()}});
+        d.onpointerdown=e=>{stop();held=false;x=e.clientX;y=e.clientY;if(e.button===0)timer=setTimeout(hold,450)};
+        d.onpointermove=e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>12)stop()};
+        d.onpointerup=d.onpointercancel=d.onpointerleave=stop;
+        d.onkeydown=()=>held=false;
+        // অ্যান্ড্রয়েডে চেপে ধরলে এই ইভেন্টও আসে
+        d.oncontextmenu=e=>{e.preventDefault();hold()};
+        const t=btn('','tick ghost',()=>toggle(list));
+        row.append(d,t);tree.append(row);rows.push({d,t,list});
+      }
+      const loose=under(at).filter(j=>j.path.length===at.length).length;
+      if(loose)tree.append(para(`এই ফোল্ডারে ${bn(loose)}টি ফাইল আছে`));
+      tree.append(btn('বাতিল','ghost',()=>close([])));
+      paint();
+    }
+    tree.hidden=false;show();
+    $('st').textContent='এখনো আপলোড হয়নি। ফোল্ডার সিলেক্ট করে আপলোড বাটন চাপুন।';
+    tree.scrollIntoView({block:'start'});
+  });
+}
+async function load(list){
+  errs=[];const jobs=[];
+  $('st').textContent='ফাইল খোলা হচ্ছে…';
+  for(const f of list)await collect(f.name,()=>f.arrayBuffer(),(f.webkitRelativePath||'').split('/').slice(0,-1),jobs);
+  const chosen=jobs.some(j=>j.path.length)?await choose(jobs):jobs;
+  if(!chosen.length){status();return}
+  const start2=Date.now();
+  const have=new Set(data.map(d=>d.src+'/'+d.file));
+  const todo=chosen.filter(j=>!have.has(j.path.join('/')+'/'+j.name)),total=todo.length;
+  pool=pool||await Promise.all(Array.from({length:Math.min(4,Math.max(1,(navigator.hardwareConcurrency||4)-1))},makeWorker));
+  let done=0;$('bar').hidden=false;$('bar').max=total||1;$('bar').value=0;
+  await Promise.all(pool.map(async worker=>{
+    for(let j;(j=todo.shift());){
+      try{
+        const r=await(/\.pdf$/i.test(j.name)?readPdf:readSheet)(j.name,await j.read(),j.path,worker);
+        for(const x of r)data.push(x);
+      }catch(e){errs.push(j.name+': '+e.message)}
+      $('bar').value=++done;
+      $('st').textContent=`${bn(done)}/${bn(total)} ফাইল, ${bn(data.length)} জন ভোটার। বাকি প্রায় ${bn(Math.ceil((Date.now()-start2)/done*(total-done)/1000))} সেকেন্ড`;
+      if(done%10===0)levels();
+    }
+  }));
+  put('recs',data,'d');levels();status();
+  const sample=data.slice(0,3).map(d=>fix(d.n)).filter(Boolean).join(', ');
+  $('st').textContent=(data.length?'আপলোড সম্পূর্ণ, এখন সার্চ করুন। ':'কোনো ভোটার পড়া যায়নি। ')+$('st').textContent+(sample?' পড়া নামের নমুনা: '+sample:'');
+}
+function put(store,val,k){try{if(!db)return;const t=db.transaction(store,'readwrite');t.objectStore(store).put(val,k);t.onabort=()=>$('st').textContent='জায়গা কম, লিস্ট সেভ হয়নি।'}catch(e){}}
+
+function levels(){
+  const picked=[...$('levels').querySelectorAll('select')].map(s=>s.value);
+  $('levels').replaceChildren();
+  const depth=data.reduce((m,d)=>Math.max(m,d.path.length),0);
+  let pool=data;
+  for(let i=0;i<depth;i++){
+    const l=document.createElement('label'),s=document.createElement('select');
+    l.textContent=['জেলা','উপজেলা','ইউনিয়ন','ভোটার এলাকা / ওয়ার্ড'][i]||'ফোল্ডার';
+    s.add(new Option('সব',''));
+    [...new Set(pool.map(d=>d.path[i]).filter(Boolean))].sort().forEach(v=>s.add(new Option(fix(v),v)));
+    s.value=picked[i]||'';if(s.selectedIndex<0)s.value='';
+    if(s.value)pool=pool.filter(d=>d.path[i]===s.value);
+    s.onchange=levels;l.append(s);$('levels').append(l);
+  }
+}
+function status(){$('st').textContent=(data.length?`মোট ${bn(data.length)} জন ভোটার লোড আছে।`:'এখনো কোনো লিস্ট নেই।')+(errs.length?' পড়া যায়নি: '+errs.join('; '):'')}
+
+const inputs=['file','dir','zip','clr','openup'];
+$('openup').onclick=()=>$('updlg').showModal();
+$('upclose').onclick=()=>$('updlg').close();
+$('updlg').onclick=e=>{if(e.target===$('updlg'))$('updlg').close()};
+$('file').onchange=$('dir').onchange=$('zip').onchange=async e=>{
+  $('updlg').close();
+  const list=[...e.target.files].filter(f=>/\.(zip|pdf|xlsx?|csv)$/i.test(f.name));
+  inputs.forEach(i=>$(i).disabled=true);
+  const flat=e.target.id==='dir'&&list.length&&!list.some(f=>f.webkitRelativePath);
+  try{await load(list);if(flat)$('st').textContent+=' এই ব্রাউজার ফোল্ডার নিতে পারে না, তাই ফোল্ডারের নাম আসেনি। ফোল্ডারটি ZIP করে দিন।'}finally{e.target.value='';inputs.forEach(i=>$(i).disabled=false)}
+};
+// ব্রাউজার পারলে সরাসরি ফোল্ডার পিকার খোলা হয়
+async function walk(dir,path,list){
+  for await(const h of dir.values()){
+    if(h.kind==='directory')await walk(h,path+h.name+'/',list);
+    else if(/\.(zip|pdf|xlsx?|csv)$/i.test(h.name))list.push({name:h.name,webkitRelativePath:path+h.name,arrayBuffer:async()=>(await h.getFile()).arrayBuffer()});
+  }
+}
+if(window.showDirectoryPicker)$('dl').onclick=async e=>{
+  if(e.target===$('dir'))return;
+  e.preventDefault();
+  let root;
+  try{root=await showDirectoryPicker();$('updlg').close()}catch(x){if(x.name!=='AbortError'){$('dl').onclick=null;$('st').textContent='আবার চাপুন।'}return}
+  inputs.forEach(i=>$(i).disabled=true);
+  try{const list=[];$('st').textContent='ফোল্ডার পড়া হচ্ছে…';await walk(root,root.name+'/',list);await load(list)}
+  catch(x){$('st').textContent='ফোল্ডার পড়া যায়নি: '+x.message}
+  finally{inputs.forEach(i=>$(i).disabled=false)}
+};
+let armed=false;
+$('clr').onclick=()=>{
+  armed=!armed;$('clr').textContent=armed?'নিশ্চিত হলে আবার চাপুন':'সব লিস্ট মুছুন';
+  if(armed)return;
+  data=[];files={};docs={};errs=[];cache.clear();try{db.transaction('files','readwrite').objectStore('files').clear()}catch(e){}
+  put('recs',[],'d');levels();status();$('out').replaceChildren();$('count').textContent='';$('more').hidden=true;
+};
+
+async function getBlob(id){
+  return files[id]||new Promise(res=>{const r=db.transaction('files').objectStore('files').get(id);r.onsuccess=()=>res(r.result)});
+}
+async function draw(d,el){
+  try{
+    docs[d.id]=docs[d.id]||getBlob(d.id).then(b=>b.arrayBuffer()).then(a=>pdfjsLib.getDocument({data:a}).promise);
+    const page=await(await docs[d.id]).getPage(d.page),vp=page.getViewport({scale:3});
+    const [a,b,c,e]=vp.convertToViewportRectangle(d.box),cv=document.createElement('canvas');
+    cv.width=Math.abs(c-a);cv.height=Math.abs(e-b);
+    await page.render({canvasContext:cv.getContext('2d'),viewport:vp,transform:[1,0,0,1,-Math.min(a,c),-Math.min(b,e)]}).promise;
+    el.prepend(cv);
+  }catch(x){const t=document.createElement('pre');t.textContent=fix(d.t);el.prepend(t)}
+}
+let turn=0;
+const seen=new IntersectionObserver(list=>list.forEach(e=>{
+  if(!e.isIntersecting)return;seen.unobserve(e.target);
+  queue=queue.then(()=>e.target.isConnected&&draw(e.target.voter,e.target));
+}),{rootMargin:'300px'});
+let queue=Promise.resolve();
+const bnum=s=>String(s).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+function render(){
+  const list=hits.slice(shown,shown+30);shown+=30;$('more').hidden=shown>=hits.length;
+  for(const d of list){
+    const el=document.createElement('div'),info=document.createElement('div');el.className='v';
+    info.className='m';info.textContent=d.path.map(fix).filter(Boolean).concat(d.file,d.page?'পাতা '+bn(d.page):[]).join(' › ');
+    const no=document.createElement('strong');no.style.display='block';
+    no.textContent=[d.s&&'সিরিয়াল: '+bnum(d.s),d.v&&'ভোটার নং: '+bnum(d.v)].filter(Boolean).join(' · ');
+    el.append(no,info);
+    el.tabIndex=0;el.setAttribute('role','button');
+    el.onclick=()=>openVoter(d);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openVoter(d)}};
+    $('out').append(el);
+    if(d.box){el.voter=d;el.style.minHeight='90px';seen.observe(el)}
+    else{const t=document.createElement('pre');t.textContent=fix(d.t);el.prepend(t)}
+  }
+}
+$('more').onclick=render;
+
+let current,ticket=0;
+const textOf=d=>[fix(d.t),d.path.length?'এলাকা: '+d.path.map(fix).filter(Boolean).join(' › '):''].filter(Boolean).join('\n');
+const tab=img=>{$('pimg').hidden=!img;$('ptxt').hidden=img;$('tabi').setAttribute('aria-pressed',img);$('tabt').setAttribute('aria-pressed',!img);$('dmsg').textContent=''};
+// PDF না থাকলে (Excel/CSV) লেখা দিয়ে ছবি বানানো হয়
+async function textImage(d){
+  await document.fonts.load("32px 'Tiro Bangla'",'অআক').catch(()=>{});
+  const cv=document.createElement('canvas'),c=cv.getContext('2d'),font="32px 'Tiro Bangla',serif",lines=[];
+  c.font=font;
+  for(const row of textOf(d).split('\n')){
+    let line='';
+    for(const w of row.split(' ')){const t=line?line+' '+w:w;if(line&&c.measureText(t).width>920){lines.push(line);line=w}else line=t}
+    lines.push(line);
+  }
+  cv.width=1000;cv.height=80+lines.length*52;
+  c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.fillStyle='#111';c.font=font;
+  lines.forEach((l,i)=>c.fillText(l,40,72+i*52));
+  return cv;
+}
+async function openVoter(d){
+  const mine=++ticket;current=d;
+  $('dtext').value=textOf(d);$('dimg').textContent='ছবি তৈরি হচ্ছে…';$('save').disabled=true;tab(true);
+  $('dlg').showModal();
+  const box=document.createElement('div');
+  if(d.box)await draw(d,box);
+  const cv=box.querySelector('canvas')||await textImage(d);
+  if(mine!==ticket)return;
+  $('dimg').replaceChildren(cv);$('save').disabled=false;
+}
+$('tabi').onclick=()=>tab(true);$('tabt').onclick=()=>tab(false);
+$('close').onclick=()=>$('dlg').close();
+$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+$('save').onclick=()=>$('dimg').querySelector('canvas').toBlob(b=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='voter-'+(current.v||current.s||'info')+'.png';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+});
+$('copy').onclick=async()=>{
+  let ok=true;
+  try{await navigator.clipboard.writeText($('dtext').value)}
+  catch(e){$('dtext').select();ok=document.execCommand('copy')}
+  $('dmsg').textContent=ok?'কপি হয়েছে।':'কপি হয়নি। লেখাটি চেপে ধরে কপি করুন।';
+};
+const day=s=>en(s).split(/[\/.-]/).map(Number).join('/');
+const dobOk=(b,x)=>{if(!x)return true;x=en(x);return /[\/.-]/.test(x)?!!b&&day(b).startsWith(day(x.replace(/[\/.-]+$/,''))):(b||'').includes(x)};
+// PDF থেকে পড়া ভাঙা লেখা ঠিক করা: ি ে ৈ অক্ষরের আগে চলে আসে
+const C='(?:[\u0995-\u09b9\u09ce\u09dc-\u09df]\u09bc?)';
+const pre=new RegExp('([িেৈ])('+C+'(?:্'+C+')*)','g');
+function fix(v){
+  v=String(v||'').replace(/[ïÏ]/g,'ে').replace(/[×Ëĥý]/g,c=>({'×':'ক্ত','Ë':'্য','ĥ':'ন্ম','ý':'ঞ্জ'})[c]);
+  if(!/(^|[\s:ঃ])[িেৈ]/.test(v))return v.normalize('NFC');
+  return v.replace(pre,'$2$1').replace(/ো|ো/g,'ো').replace(/ৌ/g,'ৌ').normalize('NFC');
+}
+// মিলানোর আগে ফাঁকা জায়গা ও যতিচিহ্ন বাদ; অচেনা চিহ্ন (ভাঙা যুক্তাক্ষর) = *
+const norm=v=>exact(v).replace(/[:ঃ,।()\-]/g,'').replace(/[\u00a1-\u024f\ue000-\uf8ff\ufffd◌]+/g,'*');
+const cache=new Map();
+// একই লেখার তিন রূপ; প্রতিটি শব্দের শুরু থেকে বাকি অংশ রাখা হয়, যাতে শব্দের মাঝখান থেকে না মেলে
+const keys=v=>{let c=cache.get(v);if(!c){const out=new Set();for(const t of [String(v),fix(v),String(v).replace(pre,'$2$1')]){const w=t.split(/[\s.।,]+/).map(norm).filter(Boolean);w.forEach((_,i)=>out.add(w.slice(i).join('')))}cache.set(v,c=[...out])}return c};
+// ভাঙা চিহ্ন (*) শুধু যুক্তাক্ষর বা উ-কার জাতীয় অংশের জায়গা নিতে পারে, বাকি সব অক্ষর হুবহু মিলতে হবে
+function broken(t,w){
+  const go=(i,j,real)=>{
+    if(j===w.length)return real>=Math.max(2,Math.ceil(w.length/2));
+    if(i===t.length)return false;
+    if(t[i]!=='*')return t[i]===w[j]&&go(i+1,j+1,real+1);
+    for(let n=1;n<=5&&j+n<=w.length;n++)if(/[্ুূৃেৈোৌিী]/.test(w.slice(j,j+n))&&go(i+1,j+n,real))return true;
+    return false;
+  };
+  return go(0,0,0);
+}
+const has=(list,w)=>list.some(t=>t.startsWith(w))?0:list.some(t=>t.includes('*')&&broken(t,w))?1:-1;
+// ঠিকানার জন্য: লেখা প্রতিটি শব্দ থাকতে হবে
+function score(v,x){
+  const list=keys(v||''),words=x.split(/\s+/).map(norm).filter(Boolean);
+  return words.length&&words.every(w=>has(list,w)>=0)?1:-1;
+}
+// মোঃ, মোছাঃ ইত্যাদি থাকা বা না থাকায় সমস্যা নেই
+const titles=new Set('মো মোঃ মোছা মোছাঃ মোসা মোসাঃ মোসাম্মৎ মোহাম্মদ মুহাম্মদ'.split(' ').map(norm));
+// নামের সব শব্দ মিলতে হবে। ০ = মেলেনি, ২ = পুরো নাম একসাথে, ১ = শব্দগুলো আলাদা জায়গায়
+function match(v,x){
+  const list=keys(v||''),all=x.split(/[\s.।,]+/).map(norm).filter(Boolean);
+  if(!all.length)return 0;
+  if(has(list,all.join(''))>=0)return 2;
+  const main=all.filter(w=>!titles.has(w)),need=main.length?main:all;
+  return need.every(w=>has(list,w)>=0)?1:0;
+}
+// নামের ঘর পড়া না গেলে, পিতার আগের অংশ থেকে খোঁজা হয় (ওই অংশ আলাদা করা গেলে)
+const nameText=d=>{const p=(d.t||'').split(/[^\n]*(?:ভাটার|ভোটার|পিতা|িপতা)/);return p.length<2?'':p[0].replace(/^\s*[০-৯\d]+\s*[.।]?/,'').replace(/ন\u09be?ম\s*[:ঃ]/,'').replace(/\n/g,' ')};
+function search(){
+  const val=i=>$(i).value.trim(),q=val('q'),num=/^\d+$/.test(en(q));
+  const sel=[...$('levels').querySelectorAll('select')].map(s=>s.value);
+  const any=['q','p','ma','dob','vn','ad','g'].some(val)||sel.some(Boolean);
+  shown=0;hits=[];seen.disconnect();$('out').replaceChildren();$('more').hidden=true;
+  if(!data.length){$('count').textContent='আগে ভোটার লিস্ট যোগ করুন।';return}
+  if(!any){$('count').textContent='';return}
+  const found=[];
+  for(const d of data){
+    if(!sel.every((v,i)=>!v||d.path[i]===v))continue;
+    if(val('g')&&d.g!==val('g'))continue;
+    if(val('vn')&&!(d.v||'').includes(en(val('vn'))))continue;
+    if(val('ad')&&score(d.t,val('ad'))<0)continue;
+    if(val('dob')&&!dobOk(d.b,val('dob')))continue;
+    // যে ঘর পূরণ করা হয়েছে তার প্রতিটি মিলতে হবে
+    let rank=0;
+    if(q){
+      const r=num?(+d.s===+en(q)?2:0):match(d.n||nameText(d),q);
+      if(!r)continue;rank+=r;
+    }
+    if(val('p')){const r=match(d.f,val('p'));if(!r)continue;rank+=r}
+    if(val('ma')){const r=match(d.m,val('ma'));if(!r)continue;rank+=r}
+    found.push([rank,d]);
+  }
+  found.sort((a,b)=>b[0]-a[0]);
+  hits=found.map(x=>x[1]);
+  const unknown=val('g')?data.filter(d=>!d.g).length:0;
+  $('count').textContent=(hits.length?`${bn(hits.length)} জন পাওয়া গেছে। তথ্য দেখতে কার্ডে চাপ দিন।`:`কাউকে পাওয়া যায়নি (${bn(data.length)} জনের মধ্যে)।`)
+    +(unknown?` (${bn(unknown)} জনের লিঙ্গ জানা যায়নি, তাই বাদ আছে।)`:'');
+  render();
+}
+let wait;
+$('f').onreset=()=>setTimeout(search);
+$('f').oninput=$('f').onchange=()=>{clearTimeout(wait);wait=setTimeout(search,350)};
+$('f').onsubmit=e=>{e.preventDefault();clearTimeout(wait);search();document.activeElement.blur();$('count').scrollIntoView({behavior:'smooth'})};
+
+status();
+try{const o=indexedDB.open('voters3',1);
+  o.onupgradeneeded=()=>{o.result.createObjectStore('recs');o.result.createObjectStore('files')};
+  o.onsuccess=()=>{db=o.result;const g=db.transaction('recs').objectStore('recs').get('d');g.onsuccess=()=>{if(g.result&&!data.length){data=g.result;levels();status()}}};
+}catch(e){}
+</script>
+</body>
+</html>
